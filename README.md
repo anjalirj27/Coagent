@@ -1,4 +1,4 @@
-# cogent
+# coagent
 
 A minimal coding agent for the terminal. It gives a language model controlled
 access to your filesystem and shell through a small set of tools, then runs an
@@ -42,24 +42,24 @@ It is small enough to read in a sitting and complete enough to use on real work.
 ## Features
 
 - **Two providers, one interface.** Gemini (`@google/genai`) and Groq
-  (OpenAI-compatible) implement a common `Provider` contract. Switching is a
-  single flag or settings key.
+(OpenAI-compatible) implement a common `Provider` contract. Switching is a
+single flag or settings key.
 - **Streaming end to end.** Async generators carry tokens from the HTTP response
-  through the agent loop to stdout, so output renders as it is produced.
+through the agent loop to stdout, so output renders as it is produced.
 - **Seven filesystem and shell tools.** `Read`, `Write`, `Edit`, `Bash`,
-  `Grep`, `Find`, `Ls`, each a self-contained module with a JSON-Schema
-  signature the model sees.
+`Grep`, `Find`, `Ls`, each a self-contained module with a JSON-Schema
+signature the model sees.
 - **Provider-agnostic message format.** An internal content-block model
-  (text / tool-use / tool-result) is translated per provider, including Groq's
-  habit of emitting tool calls as raw text on some Llama models.
+(text / tool-use / tool-result) is translated per provider, including Groq's
+habit of emitting tool calls as raw text on some Llama models.
 - **Layered configuration.** Global, project, and environment settings merge in
-  a predictable order of precedence.
+a predictable order of precedence.
 - **Two run modes.** A one-shot print mode for pipes and scripts, and a readline
-  REPL for interactive sessions — both rendering the same event stream.
+REPL for interactive sessions — both rendering the same event stream.
 - **Session persistence.** Conversations are stored as append-only JSONL and can
-  be reconstructed from disk.
+be reconstructed from disk.
 - **Context compaction.** As a conversation approaches the model's context
-  window, older turns are summarized to free up room.
+window, older turns are summarized to free up room.
 
 ## System design
 
@@ -90,12 +90,12 @@ It is small enough to read in a sitting and complete enough to use on real work.
 
 Two event streams hold the system together:
 
-- **`StreamEvent`** — what a provider yields: `text_delta`,
-  `tool_use_start` / `tool_use_input_delta` / `tool_use_end`, and `message_end`.
-  Each provider's only job is to turn its SDK's chunks into this vocabulary.
-- **`AgentEvent`** — what the loop yields to a UI: `agent_start`, `text_delta`,
-  `tool_start` / `tool_end`, `turn_end`, `agent_end`. Print mode and interactive
-  mode are just two renderers of the same stream.
+- `StreamEvent` — what a provider yields: `text_delta`,
+`tool_use_start` / `tool_use_input_delta` / `tool_use_end`, and `message_end`.
+Each provider's only job is to turn its SDK's chunks into this vocabulary.
+- `AgentEvent` — what the loop yields to a UI: `agent_start`, `text_delta`,
+`tool_start` / `tool_end`, `turn_end`, `agent_end`. Print mode and interactive
+mode are just two renderers of the same stream.
 
 This separation means a new provider never touches the agent loop, and a new UI
 never touches the providers.
@@ -106,6 +106,7 @@ never touches the providers.
 
 1. Send the message history to the provider and stream the response.
 2. Render text as it arrives; reassemble tool calls from their streamed
+
    fragments (providers deliver arguments in pieces, keyed by id).
 3. If the turn produced no tool calls, stop.
 4. Otherwise run each tool, append the results as a new user turn, and loop.
@@ -129,14 +130,14 @@ type ContentBlock =
 Each provider translates this both ways:
 
 - **Gemini** maps `assistant` → `model`, lifts the system prompt into
-  `config.systemInstruction`, and wraps tools in `functionDeclarations`. It
-  sends a tool call's arguments as one complete object and assigns no call id, so
-  the adapter mints a UUID and emits the start/input/end events itself.
+`config.systemInstruction`, and wraps tools in `functionDeclarations`. It
+sends a tool call's arguments as one complete object and assigns no call id, so
+the adapter mints a UUID and emits the start/input/end events itself.
 - **Groq** uses the OpenAI chat shape: tool calls live on the assistant message,
-  results return as separate `tool` messages, and arguments stream in as string
-  fragments. Some Llama models serialize tool calls as raw `<function=…>` text,
-  which Groq rejects with a 400 — the adapter catches that, parses the markup out
-  of `failed_generation`, and synthesizes the events.
+results return as separate `tool` messages, and arguments stream in as string
+fragments. Some Llama models serialize tool calls as raw `<function=…>` text,
+which Groq rejects with a 400 — the adapter catches that, parses the markup out
+of `failed_generation`, and synthesizes the events.
 
 ## Project layout
 
@@ -190,7 +191,7 @@ test/                     # provider, tool, and agent-loop suites
 Requires **Node 22+** and at least one provider key.
 
 ```bash
-git clone https://github.com/anjalirj27/cogent.git
+git clone https://github.com/anjalirj27/coagent.git
 cd cogent
 npm install
 cp .env.example .env       # add your key(s)
@@ -307,12 +308,12 @@ provider and agent suites exercise the live APIs.
 ## Design notes
 
 - **Why two event vocabularies.** Keeping `StreamEvent` (provider-facing) and
-  `AgentEvent` (UI-facing) separate stops provider quirks from leaking into the
-  loop and keeps the UI agnostic to which model is running.
+`AgentEvent` (UI-facing) separate stops provider quirks from leaking into the
+loop and keeps the UI agnostic to which model is running.
 - **Why content blocks instead of plain strings.** Tool use and tool results
-  need structure the model can round-trip. A single internal shape lets each
-  provider own its translation and keeps the loop provider-neutral.
+need structure the model can round-trip. A single internal shape lets each
+provider own its translation and keeps the loop provider-neutral.
 - **Why a turn cap.** Tool-using models can loop. A hard `maxTurns` bound makes
-  runs predictable and bounds cost.
+runs predictable and bounds cost.
 - **Adding a provider** means implementing one `complete()` generator that emits
-  `StreamEvent`s; nothing else in the system changes.
+`StreamEvent`s; nothing else in the system changes.
